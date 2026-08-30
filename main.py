@@ -4,10 +4,10 @@ from fastapi.middleware.cors import CORSMiddleware
 import subprocess
 import os
 import shutil
+from pdf2docx import Converter
 
 app = FastAPI()
 
-# Allow Netlify frontend to communicate
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -16,6 +16,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Route 1: Office/Excel/PPT to PDF
 @app.post("/convert-to-pdf")
 async def convert_to_pdf(file: UploadFile = File(...)):
     temp_dir = "temp_files"
@@ -25,7 +26,6 @@ async def convert_to_pdf(file: UploadFile = File(...)):
     with open(input_path, "wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
         
-    # LibreOffice CLI execution
     cmd = f"libreoffice --headless --convert-to pdf {input_path} --outdir {temp_dir}"
     subprocess.run(cmd, shell=True, check=True)
     
@@ -35,10 +35,37 @@ async def convert_to_pdf(file: UploadFile = File(...)):
     with open(output_path, "rb") as f:
         pdf_bytes = f.read()
         
-    # Cleanup server memory
     os.remove(input_path)
     os.remove(output_path)
     
     return Response(content=pdf_bytes, media_type="application/pdf", headers={
+        "Content-Disposition": f"attachment; filename={output_filename}"
+    })
+
+# Route 2: PDF to Word (DOCX)
+@app.post("/pdf-to-docx")
+async def convert_pdf_to_docx(file: UploadFile = File(...)):
+    temp_dir = "temp_files"
+    os.makedirs(temp_dir, exist_ok=True)
+    
+    input_path = os.path.join(temp_dir, file.filename)
+    with open(input_path, "wb") as buffer:
+        shutil.copyfileobj(file.file, buffer)
+        
+    output_filename = os.path.splitext(file.filename)[0] + ".docx"
+    output_path = os.path.join(temp_dir, output_filename)
+    
+    # Convert using pdf2docx
+    cv = Converter(input_path)
+    cv.convert(output_path, start=0, end=None)
+    cv.close()
+    
+    with open(output_path, "rb") as f:
+        docx_bytes = f.read()
+        
+    os.remove(input_path)
+    os.remove(output_path)
+    
+    return Response(content=docx_bytes, media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document", headers={
         "Content-Disposition": f"attachment; filename={output_filename}"
     })
