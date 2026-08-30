@@ -18,7 +18,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Route 1: Office to PDF
+# 1. Word / Excel / Office to PDF
 @app.post("/convert-to-pdf")
 async def convert_to_pdf(file: UploadFile = File(...)):
     temp_dir = "temp_files"
@@ -36,11 +36,11 @@ async def convert_to_pdf(file: UploadFile = File(...)):
     with open(output_path, "rb") as f:
         pdf_bytes = f.read()
         
-    os.remove(input_path)
-    os.remove(output_path)
+    if os.path.exists(input_path): os.remove(input_path)
+    if os.path.exists(output_path): os.remove(output_path)
     return Response(content=pdf_bytes, media_type="application/pdf", headers={"Content-Disposition": f"attachment; filename={output_filename}"})
 
-# Route 2: PDF to Word
+# 2. PDF to Word (DOCX)
 @app.post("/pdf-to-docx")
 async def convert_pdf_to_docx(file: UploadFile = File(...)):
     temp_dir = "temp_files"
@@ -59,11 +59,11 @@ async def convert_pdf_to_docx(file: UploadFile = File(...)):
     with open(output_path, "rb") as f:
         docx_bytes = f.read()
         
-    os.remove(input_path)
-    os.remove(output_path)
+    if os.path.exists(input_path): os.remove(input_path)
+    if os.path.exists(output_path): os.remove(output_path)
     return Response(content=docx_bytes, media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document", headers={"Content-Disposition": f"attachment; filename={output_filename}"})
 
-# Route 3: Protect PDF (Set Password)
+# 3. Protect PDF (Lock)
 @app.post("/protect-pdf")
 async def protect_pdf(file: UploadFile = File(...), password: str = Form(...)):
     reader = PdfReader(file.file)
@@ -75,14 +75,14 @@ async def protect_pdf(file: UploadFile = File(...), password: str = Form(...)):
     writer.write(output_stream)
     return Response(content=output_stream.getvalue(), media_type="application/pdf", headers={"Content-Disposition": "attachment; filename=protected.pdf"})
 
-# Route 4: Unlock PDF (Remove Password)
+# 4. Unlock PDF
 @app.post("/unlock-pdf")
 async def unlock_pdf(file: UploadFile = File(...), password: str = Form(...)):
     reader = PdfReader(file.file)
     if reader.is_encrypted:
         success = reader.decrypt(password)
         if not success:
-            raise HTTPException(status_code=400, detail="Galat password! Dobara koshish karein.")
+            raise HTTPException(status_code=400, detail="Wrong Password")
     writer = PdfWriter()
     for page in reader.pages:
         writer.add_page(page)
